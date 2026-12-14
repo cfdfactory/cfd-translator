@@ -1,0 +1,11 @@
+{
+  "name": "CFD 번역기 | Máy dịch",
+  "short_name": "CFD 번역기",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#eef2f0",
+  "theme_color": "#0f5c4a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

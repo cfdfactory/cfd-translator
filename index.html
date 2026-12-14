@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#0f5c4a">
+<meta name="mobile-web-app-capable" content="yes">
+<title>CFD 번역기 | Máy dịch</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font-family:system-ui,'Noto Sans KR','Noto Sans',sans-serif;background:#eef2f0;color:#17211d;display:flex;flex-direction:column;font-size:16px}
+header{background:#0f5c4a;color:#fff;padding:8px 10px;display:flex;align-items:center;gap:6px}
+header b{font-size:17px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab{border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;border-radius:18px;padding:7px 12px;font-size:14px}
+.tab.on{background:#fff;color:#0f5c4a;font-weight:700}
+main{flex:1;overflow-y:auto;padding:10px}
+.hint{text-align:center;color:#6a7a74;margin:30px 10px;line-height:1.7}
+.msg{max-width:92%;margin:0 0 12px;padding:10px 12px;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.msg.ko2vi{margin-left:auto;background:#d9f2e6;border-bottom-right-radius:4px}
+.msg.vi2ko{margin-right:auto;background:#fff;border-bottom-left-radius:4px}
+.meta{font-size:12px;color:#6a7a74;margin-bottom:2px}
+.src{font-size:14px;color:#51605a;white-space:pre-wrap;word-break:break-word}
+.out{font-size:23px;font-weight:700;line-height:1.35;margin:4px 0 6px;white-space:pre-wrap;word-break:break-word}
+.out.wait{color:#9aa8a2;font-weight:400;font-size:16px}
+.chip{display:inline-block;font-size:12px;background:#fff3cd;color:#6b5200;border-radius:10px;padding:2px 8px;margin:0 4px 4px 0}
+.chip.fx{background:#cfe2ff;color:#0a3a8a}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.acts button{border:1px solid #c5d1cc;background:#fff;border-radius:16px;padding:6px 10px;font-size:13px;color:#17211d}
+#live{min-height:0;padding:0 12px;color:#b3261e;font-size:18px;font-weight:600}
+#live:not(:empty){padding:8px 12px;background:#fff;border-top:1px solid #dde5e1}
+footer{background:#fff;border-top:1px solid #dde5e1;padding:8px}
+.row{display:flex;gap:6px;align-items:flex-end;margin-bottom:8px}
+textarea,input[type=text],input[type=date]{font:inherit;border:1px solid #c5d1cc;border-radius:12px;padding:9px 10px;width:100%;background:#fff}
+#txt{flex:1;resize:none;height:44px;max-height:120px}
+.sbtn{border:0;border-radius:12px;padding:0 12px;height:44px;font-size:14px;background:#e3ebe7;color:#17211d;white-space:nowrap}
+.sbtn.go{background:#0f5c4a;color:#fff;font-weight:700}
+.mics{display:flex;gap:8px}
+.mic{flex:1;border:0;border-radius:16px;padding:12px 6px;color:#fff;font-size:17px;font-weight:700;line-height:1.3;min-height:74px}
+.mic small{display:block;font-size:12px;font-weight:400;opacity:.9}
+#mKo{background:#0f5c4a}#mVi{background:#b3261e}
+.mic.rec{animation:pulse 1s infinite;background:#111 !important}
+@keyframes pulse{50%{opacity:.6}}
+#hist{display:none;flex:1;flex-direction:column;overflow:hidden}
+#hbar{display:flex;gap:6px;padding:8px;background:#fff;border-bottom:1px solid #dde5e1}
+#hbar input[type=date]{width:150px}
+#hlist{flex:1;overflow-y:auto;padding:10px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:9}
+.dlg{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:14px;max-height:92%;overflow-y:auto}
+.dlg h3{margin:0 0 8px;font-size:17px}
+.dlg label{display:block;font-size:13px;color:#51605a;margin:10px 0 4px}
+.dlg textarea{height:90px;font-size:18px}
+.dlg .two{display:flex;gap:6px}
+.dlg .btns{display:flex;gap:8px;margin-top:14px}
+.dlg .btns button{flex:1;height:48px;border-radius:12px;border:0;font-size:16px}
+#toast{position:fixed;left:10px;right:10px;bottom:190px;background:#17211d;color:#fff;padding:10px 12px;border-radius:12px;font-size:14px;display:none;z-index:10;text-align:center}
+a.lnk{color:#fff;font-size:20px;text-decoration:none;padding:0 4px}
+</style>
+</head>
+<body>
+<header>
+  <b>CFD 번역기 · Máy dịch</b>
+  <button class="tab on" id="tChat">대화<br>Hội thoại</button>
+  <button class="tab" id="tHist">기록<br>Lịch sử</button>
+  <button class="tab on" id="tSpk">🔊<br>자동</button>
+  <a class="lnk" id="sheet" target="_blank" rel="noopener" title="시트 | Sheet">📄</a>
+</header>
+
+<main id="chat">
+  <div class="hint" id="hint">
+    아래 버튼을 누르고 말하세요. 말이 끝나면 저절로 번역됩니다.<br>
+    Nhấn nút bên dưới rồi nói. Nói xong app tự dịch.<br><br>
+    글자는 입력칸에 쓰거나 붙여넣으면 언어를 자동으로 알아봅니다.<br>
+    Gõ hoặc dán chữ vào ô nhập, app tự nhận biết ngôn ngữ.
+  </div>
+</main>
+
+<section id="hist">
+  <div id="hbar">
+    <input type="text" id="hq" placeholder="검색 | Tìm kiếm">
+    <input type="date" id="hd">
+    <button class="sbtn go" id="hgo">찾기<br>Tìm</button>
+  </div>
+  <div id="hlist"></div>
+</section>
+
+<div id="live"></div>
+<footer id="foot">
+  <div class="row">
+    <textarea id="txt" placeholder="글자 입력·붙여넣기 | Nhập hoặc dán chữ"></textarea>
+    <button class="sbtn" id="paste">붙여넣기<br>Dán</button>
+    <button class="sbtn go" id="go">번역<br>Dịch</button>
+  </div>
+  <div class="mics">
+    <button class="mic" id="mKo">🎤 한국어로 말하기<small>→ Tiếng Việt 로 나옴</small></button>
+    <button class="mic" id="mVi">🎤 Nói tiếng Việt<small>→ 한국어로 나옴 / ra tiếng Hàn</small></button>
+  </div>
+</footer>
+
+<div class="ov" id="ov"><div class="dlg">
+  <h3>번역 고치기 | Sửa bản dịch</h3>
+  <div class="src" id="fSrc"></div>
+  <label>고친 번역 (다음부터 이 문장은 이렇게 나옵니다) | Bản dịch đúng (lần sau sẽ dịch như vậy)</label>
+  <textarea id="fOut"></textarea>
+  <label>용어표에 추가 (선택) | Thêm vào bảng thuật ngữ (không bắt buộc)</label>
+  <div class="two">
+    <input type="text" id="fVi" placeholder="Tiếng Việt">
+    <input type="text" id="fKo" placeholder="한국어">
+  </div>
+  <div class="btns">
+    <button id="fNo" style="background:#e3ebe7">취소 | Hủy</button>
+    <button id="fOk" style="background:#0f5c4a;color:#fff;font-weight:700">저장 | Lưu</button>
+  </div>
+</div></div>
+
+<div class="ov" id="kov"><div class="dlg">
+  <h3>처음 한 번만 | Chỉ lần đầu</h3>
+  <label>열쇠를 넣어 주세요 (받은 주소로 열면 자동) | Nhập mã</label>
+  <input type="text" id="kIn" autocomplete="off">
+  <div class="btns"><button id="kOk" style="background:#0f5c4a;color:#fff;font-weight:700">확인 | OK</button></div>
+</div></div>
+<div id="toast"></div>
+
+<script>
+var API = 'https://script.google.com/macros/s/AKfycbyGt-k2kaGkzHVxLeR5lRr3R0bur6ppgQxjBPpslBmY84_jmmfqpXpt7hAxoz0UJe5Tkg/exec';
+var $ = function (id) { return document.getElementById(id); };
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+var rec = null, autoSpeak = true, fixing = null, voiceWarned = false, toastTimer = null;
+
+/* ----- 열쇠 | Mã: 주소 #k=... 로 한 번 열면 폰에 저장 ----- */
+(function () {
+  var m = location.hash.match(/k=([A-Za-z0-9]+)/);
+  if (m) { localStorage.setItem('cfdKey', m[1]); history.replaceState(null, '', location.pathname); }
+})();
+function key() { return localStorage.getItem('cfdKey') || ''; }
+function askKey() { $('kov').style.display = 'flex'; }
+$('kOk').onclick = function () {
+  var v = $('kIn').value.trim();
+  if (!v) return;
+  localStorage.setItem('cfdKey', v); $('kov').style.display = 'none'; loadInfo();
+};
+
+/* ----- 서버 호출 | Gọi máy chủ ----- */
+function api(fn, args) {
+  return fetch(API, { method: 'POST', body: JSON.stringify({ k: key(), fn: fn, args: args || [] }) })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (!j.ok) {
+        if (/열쇠|Sai mã/.test(j.msg || '')) { localStorage.removeItem('cfdKey'); askKey(); }
+        throw new Error(j.msg || 'error');
+      }
+      return j.data;
+    });
+}
+
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function toast(msg, ms) {
+  var t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.style.display = 'none'; }, ms || 3500);
+}
+function langOf(dir, target) {
+  var ko = (dir === 'ko2vi') !== !!target;
+  return ko ? 'ko-KR' : 'vi-VN';
+}
+function fmt(ms) {
+  if (!ms) return '';
+  var d = new Date(ms), p = function (n) { return (n < 10 ? '0' : '') + n; };
+  return p(d.getMonth() + 1) + '/' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+/* ----- 음성 출력 | Đọc to ----- */
+function speak(text, lang) {
+  if (!('speechSynthesis' in window) || !text) return;
+  try {
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = lang; u.rate = 0.95;
+    var vs = speechSynthesis.getVoices(), p = lang.slice(0, 2), found = null;
+    for (var i = 0; i < vs.length; i++) {
+      if (String(vs[i].lang).toLowerCase().replace('_', '-').indexOf(p) === 0) { found = vs[i]; break; }
+    }
+    if (found) u.voice = found;
+    else if (vs.length && !voiceWarned) {
+      voiceWarned = true;
+      toast(p === 'vi'
+        ? '폰에 베트남어 음성이 없습니다 → 설정 > 글자 읽어주기(TTS)에서 Tiếng Việt 음성 설치 | Máy chưa có giọng đọc tiếng Việt'
+        : '폰에 한국어 음성이 없습니다 | Máy chưa có giọng đọc tiếng Hàn', 7000);
+    }
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+if ('speechSynthesis' in window) speechSynthesis.getVoices();
+
+/* ----- 음성 입력 | Nhận giọng nói ----- */
+function setMic(dir) {
+  $('mKo').classList.toggle('rec', dir === 'ko2vi');
+  $('mVi').classList.toggle('rec', dir === 'vi2ko');
+}
+function mic(dir) {
+  if (rec) { try { rec.stop(); } catch (e) {} return; }
+  if (!SR) { toast('이 브라우저는 음성 인식이 안 됩니다. 크롬(Chrome)으로 열어주세요 | Trình duyệt không hỗ trợ, hãy mở bằng Chrome', 6000); return; }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  var r = new SR(), heard = '';
+  r.lang = langOf(dir, false); r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+  r.onresult = function (e) {
+    var t = '';
+    for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+    heard = t; $('live').textContent = t;
+  };
+  r.onerror = function (e) {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed')
+      toast('마이크 사용을 허용해 주세요 (주소창 왼쪽 아이콘 → 권한 → 마이크) | Hãy cho phép dùng micro', 7000);
+    else if (e.error !== 'no-speech' && e.error !== 'aborted')
+      toast('음성 인식 오류 | Lỗi nhận giọng nói: ' + e.error);
+  };
+  r.onend = function () {
+    if (rec === r) { rec = null; setMic(null); }
+    $('live').textContent = '';
+    if (heard.trim()) send(heard.trim(), dir, 'voice');
+  };
+  rec = r; setMic(dir);
+  try { r.start(); } catch (e) { rec = null; setMic(null); toast('마이크를 시작하지 못했습니다 | Không bật được micro'); }
+}
+
+/* ----- 말풍선 | Khung chat ----- */
+function fill(box, it) {
+  box.textContent = '';
+  box.className = 'msg ' + it.dir;
+  box.appendChild(el('div', 'meta', (it.dir === 'ko2vi' ? '한국어 → Tiếng Việt' : 'Tiếng Việt → 한국어') + (it.t ? ' · ' + fmt(it.t) : '')));
+  box.appendChild(el('div', 'src', it.src));
+  if (it.pending) { box.appendChild(el('div', 'out wait', '번역 중… | Đang dịch…')); return; }
+  if (it.error) { box.appendChild(el('div', 'out wait', '⚠ ' + it.error)); return; }
+  box.appendChild(el('div', 'out', it.out));
+  if (it.fixed) box.appendChild(el('span', 'chip fx', '고친 문장 | Câu đã sửa'));
+  (it.used || []).forEach(function (u) { if (u) box.appendChild(el('span', 'chip', u)); });
+  var a = el('div', 'acts');
+  var b1 = el('button', '', '🔊 듣기 | Nghe'); b1.onclick = function () { speak(it.out, langOf(it.dir, true)); };
+  var b2 = el('button', '', '📋 복사 | Chép'); b2.onclick = function () { copy(it.out); };
+  var b3 = el('button', '', '✏️ 고치기 | Sửa'); b3.onclick = function () { openFix(it, box); };
+  a.appendChild(b1); a.appendChild(b2); a.appendChild(b3);
+  box.appendChild(a);
+}
+function send(text, dir, mode) {
+  var h = $('hint'); if (h) h.remove();
+  showChat();
+  var it = { dir: dir, src: text, pending: true, t: Date.now() };
+  var box = el('div'); fill(box, it);
+  $('chat').appendChild(box); $('chat').scrollTop = 1e9;
+  api('translate', [text, dir, mode]).then(function (r) {
+    if (!r || !r.ok) { it.pending = false; it.error = (r && r.msg) || '실패 | Lỗi'; fill(box, it); return; }
+    it.pending = false; it.id = r.id; it.out = r.out; it.used = r.used; it.fixed = r.fixed; it.t = r.t;
+    fill(box, it); $('chat').scrollTop = 1e9;
+    if (autoSpeak) speak(it.out, langOf(dir, true));
+  }).catch(function (e) {
+    it.pending = false; it.error = '번역 실패, 인터넷을 확인하세요 | Dịch lỗi, kiểm tra mạng (' + (e && e.message || e) + ')';
+    fill(box, it);
+  });
+}
+function sendText() {
+  var t = $('txt').value.trim();
+  if (!t) return;
+  var dir = /[ㄱ-ㆎ가-힣]/.test(t) ? 'ko2vi' : 'vi2ko';
+  $('txt').value = '';
+  send(t, dir, 'text');
+}
+function copy(t) {
+  var done = function () { toast('복사했습니다 | Đã chép', 1500); };
+  var fb = function () {
+    var ta = el('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { toast('복사 실패 | Không chép được'); }
+    ta.remove();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fb); else fb();
+}
+
+/* ----- 고치기 | Sửa ----- */
+function openFix(it, box) {
+  fixing = { it: it, box: box };
+  $('fSrc').textContent = it.src; $('fOut').value = it.out; $('fVi').value = ''; $('fKo').value = '';
+  $('ov').style.display = 'flex';
+}
+function saveFix() {
+  if (!fixing) return;
+  var it = fixing.it, box = fixing.box, out = $('fOut').value.trim();
+  var vi = $('fVi').value.trim(), ko = $('fKo').value.trim();
+  if (!out) { toast('고친 번역을 적어주세요 | Hãy nhập bản dịch đúng'); return; }
+  if ((vi && !ko) || (!vi && ko)) { toast('용어는 두 칸 모두 적어주세요 | Thuật ngữ cần nhập cả hai ô'); return; }
+  var changed = out !== it.out;
+  if (!changed && !vi) { $('ov').style.display = 'none'; fixing = null; return; }
+  $('fOk').disabled = true;
+  api('saveFix', [it.id || '', it.dir, it.src, changed ? out : '', vi, ko]).then(function () {
+    $('fOk').disabled = false; $('ov').style.display = 'none';
+    if (changed) { it.out = out; it.fixed = true; fill(box, it); }
+    fixing = null;
+    toast('저장했습니다 | Đã lưu', 1500);
+  }).catch(function (e) {
+    $('fOk').disabled = false;
+    toast('저장 실패 — 다시 눌러주세요 | Lưu lỗi, hãy thử lại (' + (e && e.message || e) + ')', 6000);
+  });
+}
+
+/* ----- 기록 | Lịch sử ----- */
+function showChat() {
+  $('chat').style.display = 'block'; $('hist').style.display = 'none'; $('foot').style.display = 'block';
+  $('tChat').classList.add('on'); $('tHist').classList.remove('on');
+}
+function showHist() {
+  $('chat').style.display = 'none'; $('hist').style.display = 'flex'; $('foot').style.display = 'none';
+  $('tHist').classList.add('on'); $('tChat').classList.remove('on');
+  loadHist();
+}
+function loadHist() {
+  var list = $('hlist'); list.textContent = ''; list.appendChild(el('div', 'hint', '불러오는 중… | Đang tải…'));
+  var d = $('hd').value, from = 0, to = 0;
+  if (d) { var p = d.split('-'); from = new Date(+p[0], +p[1] - 1, +p[2]).getTime(); to = from + 86400000; }
+  api('getHistory', [$('hq').value, from, to]).then(function (rows) {
+    list.textContent = '';
+    if (!rows.length) { list.appendChild(el('div', 'hint', '기록이 없습니다 | Không có lịch sử')); return; }
+    rows.forEach(function (it) { var b = el('div'); fill(b, it); list.appendChild(b); });
+  }).catch(function (e) {
+    list.textContent = ''; list.appendChild(el('div', 'hint', '불러오기 실패 | Tải lỗi: ' + (e && e.message || e)));
+  });
+}
+
+/* ----- 연결 | Gắn sự kiện ----- */
+$('mKo').onclick = function () { mic('ko2vi'); };
+$('mVi').onclick = function () { mic('vi2ko'); };
+$('go').onclick = sendText;
+$('paste').onclick = function () {
+  if (navigator.clipboard && navigator.clipboard.readText)
+    navigator.clipboard.readText().then(function (t) { if (t) $('txt').value = t; },
+      function () { toast('입력칸을 길게 눌러 붙여넣으세요 | Nhấn giữ ô nhập để dán'); });
+  else toast('입력칸을 길게 눌러 붙여넣으세요 | Nhấn giữ ô nhập để dán');
+};
+$('tChat').onclick = showChat;
+$('tHist').onclick = showHist;
+$('hgo').onclick = loadHist;
+$('tSpk').onclick = function () {
+  autoSpeak = !autoSpeak; this.classList.toggle('on', autoSpeak);
+  this.innerHTML = autoSpeak ? '🔊<br>자동' : '🔇<br>끔';
+  if (!autoSpeak && 'speechSynthesis' in window) speechSynthesis.cancel();
+};
+$('fNo').onclick = function () { $('ov').style.display = 'none'; fixing = null; };
+$('fOk').onclick = saveFix;
+function loadInfo() {
+  api('getInfo', []).then(function (i) {
+    if (i && /^https:\/\//.test(i.url)) $('sheet').href = i.url;
+  }).catch(function () {});
+}
+if (!key()) askKey(); else loadInfo();
+</script>
+</body>
+</html>
