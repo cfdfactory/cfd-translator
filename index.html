@@ -57,12 +57,31 @@ textarea,input[type=text],input[type=date]{font:inherit;border:1px solid #c5d1cc
 .dlg .btns button{flex:1;height:48px;border-radius:12px;border:0;font-size:16px}
 #toast{position:fixed;left:10px;right:10px;bottom:190px;background:#17211d;color:#fff;padding:10px 12px;border-radius:12px;font-size:14px;display:none;z-index:10;text-align:center}
 a.lnk{color:#fff;font-size:20px;text-decoration:none;padding:0 4px}
+/* 회의방 | Phòng họp */
+#room{display:none;flex:1;flex-direction:column;overflow:hidden}
+#rbar{display:flex;gap:6px;align-items:center;padding:8px 10px;background:#fff;border-bottom:1px solid #dde5e1;font-size:14px}
+#rbar b{flex:1}
+#rlist{flex:1;overflow-y:auto;padding:10px}
+.rm{margin:0 0 12px;padding:10px 12px;border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.08);max-width:96%}
+.rm.me{margin-left:auto;background:#d9f2e6}
+.rm .who{font-size:13px;color:#51605a;margin-bottom:4px}
+.rm .big{font-size:24px;font-weight:700;line-height:1.35;white-space:pre-wrap;word-break:break-word}
+.rm .sm{font-size:16px;color:#51605a;margin-top:4px;white-space:pre-wrap;word-break:break-word}
+.rm .wait{color:#9aa8a2;font-size:16px}
+#rfoot{background:#fff;border-top:1px solid #dde5e1;padding:8px}
+#rmic{width:100%;border:0;border-radius:16px;padding:14px 6px;color:#fff;font-size:20px;font-weight:700;min-height:70px;background:#0f5c4a}
+#rmic.vi{background:#b3261e}
+#rmic.rec{animation:pulse 1s infinite;background:#111}
+.pick{display:flex;gap:8px}
+.pick button{flex:1;height:64px;border-radius:14px;border:2px solid #c5d1cc;background:#fff;font-size:19px;font-weight:700}
+.pick button.on{border-color:#0f5c4a;background:#d9f2e6}
 </style>
 </head>
 <body>
 <header>
   <b>CFD 번역기 · Máy dịch</b>
   <button class="tab on" id="tChat">대화<br>Hội thoại</button>
+  <button class="tab" id="tRoom">회의방<br>Họp</button>
   <button class="tab" id="tHist">기록<br>Lịch sử</button>
   <button class="tab on" id="tSpk">🔊<br>자동</button>
   <a class="lnk" id="sheet" target="_blank" rel="noopener" title="시트 | Sheet">📄</a>
@@ -85,6 +104,36 @@ a.lnk{color:#fff;font-size:20px;text-decoration:none;padding:0 4px}
   </div>
   <div id="hlist"></div>
 </section>
+
+<section id="room">
+  <div id="rbar">
+    <b id="rme"></b>
+    <button class="sbtn" id="rshare">링크 복사<br>Chép link</button>
+    <button class="sbtn" id="rset">바꾸기<br>Đổi</button>
+  </div>
+  <div id="rlist"><div class="hint">회의방 | Phòng họp<br><br>내 언어로 말하거나 쓰면 모두에게 한국어·베트남어로 같이 나옵니다.<br>Nói hoặc gõ bằng ngôn ngữ của bạn, mọi người sẽ thấy cả tiếng Hàn và tiếng Việt.</div></div>
+  <div id="rfoot">
+    <div class="row">
+      <textarea id="rtxt" placeholder="글 쓰기 | Gõ chữ"></textarea>
+      <button class="sbtn go" id="rgo">보내기<br>Gửi</button>
+    </div>
+    <button id="rmic"></button>
+  </div>
+</section>
+
+<div class="ov" id="rov"><div class="dlg">
+  <h3>회의방 들어가기 | Vào phòng họp</h3>
+  <label>내 이름 | Tên của bạn</label>
+  <input type="text" id="rName" maxlength="20" autocomplete="off">
+  <label>내가 말하는 언어 | Ngôn ngữ tôi nói</label>
+  <div class="pick">
+    <button id="pKo">🇰🇷 한국어</button>
+    <button id="pVi">🇻🇳 Tiếng Việt</button>
+  </div>
+  <label>방 이름 (같은 방 이름끼리 보임) | Tên phòng (cùng tên thì thấy nhau)</label>
+  <input type="text" id="rRoom" maxlength="20" autocomplete="off">
+  <div class="btns"><button id="rOk" style="background:#0f5c4a;color:#fff;font-weight:700">들어가기 | Vào</button></div>
+</div></div>
 
 <div id="live"></div>
 <footer id="foot">
@@ -132,7 +181,10 @@ var rec = null, autoSpeak = true, fixing = null, voiceWarned = false, toastTimer
 /* ----- 열쇠 | Mã: 주소 #k=... 로 한 번 열면 폰에 저장 ----- */
 (function () {
   var m = location.hash.match(/k=([A-Za-z0-9]+)/);
-  if (m) { localStorage.setItem('cfdKey', m[1]); history.replaceState(null, '', location.pathname); }
+  var r = location.hash.match(/r=([A-Za-z0-9]+)/);
+  if (m) localStorage.setItem('cfdKey', m[1]);
+  if (r) { localStorage.setItem('cfdRoom', r[1].toUpperCase()); window.openRoomFirst = true; }
+  if (m || r) history.replaceState(null, '', location.pathname);
 })();
 function key() { return localStorage.getItem('cfdKey') || ''; }
 function askKey() { $('kov').style.display = 'flex'; }
@@ -307,14 +359,134 @@ function saveFix() {
 }
 
 /* ----- 기록 | Lịch sử ----- */
-function showChat() {
-  $('chat').style.display = 'block'; $('hist').style.display = 'none'; $('foot').style.display = 'block';
-  $('tChat').classList.add('on'); $('tHist').classList.remove('on');
+function showPane(p) {
+  $('chat').style.display = p === 'chat' ? 'block' : 'none';
+  $('foot').style.display = p === 'chat' ? 'block' : 'none';
+  $('hist').style.display = p === 'hist' ? 'flex' : 'none';
+  $('room').style.display = p === 'room' ? 'flex' : 'none';
+  $('tChat').classList.toggle('on', p === 'chat');
+  $('tHist').classList.toggle('on', p === 'hist');
+  $('tRoom').classList.toggle('on', p === 'room');
+  if (p !== 'room') roomStop();
 }
-function showHist() {
-  $('chat').style.display = 'none'; $('hist').style.display = 'flex'; $('foot').style.display = 'none';
-  $('tHist').classList.add('on'); $('tChat').classList.remove('on');
-  loadHist();
+function showChat() { showPane('chat'); }
+function showHist() { showPane('hist'); loadHist(); }
+
+/* ----- 회의방 | Phòng họp ----- */
+var room = {
+  name: localStorage.getItem('cfdName') || '',
+  lang: localStorage.getItem('cfdLang') || '',
+  code: localStorage.getItem('cfdRoom') || 'CFD',
+  since: 0, timer: null, seen: {}, pend: {}, first: true
+};
+function showRoom() {
+  showPane('room');
+  if (!room.name || !room.lang) { openRoomSet(); return; }
+  roomStart();
+}
+function openRoomSet() {
+  $('rName').value = room.name; $('rRoom').value = room.code;
+  pickLang(room.lang || 'ko');
+  $('rov').style.display = 'flex';
+}
+var pickVal = 'ko';
+function pickLang(l) { pickVal = l; $('pKo').classList.toggle('on', l === 'ko'); $('pVi').classList.toggle('on', l === 'vi'); }
+function roomSave() {
+  var n = $('rName').value.trim(), c = $('rRoom').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '') || 'CFD';
+  if (!n) { toast('이름을 적어 주세요 | Hãy nhập tên'); return; }
+  var changedRoom = c !== room.code;
+  room.name = n; room.lang = pickVal; room.code = c;
+  localStorage.setItem('cfdName', n); localStorage.setItem('cfdLang', pickVal); localStorage.setItem('cfdRoom', c);
+  $('rov').style.display = 'none';
+  if (changedRoom) { room.since = 0; room.seen = {}; room.first = true; $('rlist').textContent = ''; }
+  roomStart();
+}
+function roomUi() {
+  var ko = room.lang === 'ko';
+  $('rme').textContent = (ko ? '🇰🇷 ' : '🇻🇳 ') + room.name + ' · 방 ' + room.code;
+  $('rmic').className = ko ? '' : 'vi';
+  $('rmic').innerHTML = ko ? '🎤 한국어로 말하기' : '🎤 Nói tiếng Việt';
+  $('rtxt').placeholder = ko ? '한국어로 쓰기' : 'Gõ tiếng Việt';
+}
+function roomStart() {
+  roomUi(); roomStop(); roomPoll();
+}
+function roomStop() { if (room.timer) { clearTimeout(room.timer); room.timer = null; } }
+function roomPoll() {
+  roomStop();
+  if ($('room').style.display === 'none') return;
+  api('roomGet', [room.code, room.since]).then(function (list) {
+    (list || []).forEach(roomShow);
+  }).catch(function () {}).then(function () {
+    room.first = false;
+    room.timer = setTimeout(roomPoll, document.hidden ? 8000 : 2000);
+  });
+}
+function roomBox(m) {
+  var mine = m.name === room.name && m.lang === room.lang;
+  var b = el('div', 'rm' + (mine ? ' me' : ''));
+  var big = room.lang === 'ko' ? m.ko : m.vi, sm = room.lang === 'ko' ? m.vi : m.ko;
+  b.appendChild(el('div', 'who', (m.lang === 'ko' ? '🇰🇷 ' : '🇻🇳 ') + m.name + (m.t ? ' · ' + fmt(m.t).slice(6) : '')));
+  if (m.pending) { b.appendChild(el('div', 'big', m.ko || m.vi)); b.appendChild(el('div', 'wait', '번역 중… | Đang dịch…')); return b; }
+  b.appendChild(el('div', 'big', big));
+  b.appendChild(el('div', 'sm', sm));
+  return b;
+}
+function roomShow(m) {
+  if (m.t > room.since) room.since = m.t;
+  if (room.seen[m.id]) return;
+  var h = $('rlist').querySelector('.hint'); if (h) h.remove();
+  var b = roomBox(m);
+  // 내가 보낸 '번역 중' 상자가 있으면 바꿔 끼움 (같은 글)
+  var src = m.lang === 'ko' ? m.ko : m.vi, pk = m.name + '|' + m.lang + '|' + src;
+  var p = room.pend[pk];
+  if (p && p.parentNode) { p.replaceWith(b); delete room.pend[pk]; } else $('rlist').appendChild(b);
+  room.seen[m.id] = 1;
+  $('rlist').scrollTop = 1e9;
+  var mine = m.name === room.name && m.lang === room.lang;
+  if (!mine && !room.first && autoSpeak) speak(room.lang === 'ko' ? m.ko : m.vi, room.lang === 'ko' ? 'ko-KR' : 'vi-VN');
+}
+function roomSend(text) {
+  text = String(text || '').trim();
+  if (!text) return;
+  var pm = { pending: true, name: room.name, lang: room.lang, ko: room.lang === 'ko' ? text : '', vi: room.lang === 'vi' ? text : '' };
+  var pb = roomBox(pm);
+  room.pend[room.name + '|' + room.lang + '|' + text] = pb;
+  var h = $('rlist').querySelector('.hint'); if (h) h.remove();
+  $('rlist').appendChild(pb); $('rlist').scrollTop = 1e9;
+  api('roomPost', [room.code, room.name, room.lang, text]).then(function (m) {
+    if (m) roomShow(m);
+  }).catch(function (e) {
+    pb.lastChild.textContent = '⚠ 보내기 실패 | Gửi lỗi (' + (e && e.message || e) + ')';
+  });
+}
+function roomMic() {
+  if (rec) { try { rec.stop(); } catch (e) {} return; }
+  if (!SR) { toast('이 브라우저는 음성 인식이 안 됩니다. 크롬(Chrome)으로 열어주세요 | Hãy mở bằng Chrome', 6000); return; }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  var r = new SR(), heard = '';
+  r.lang = room.lang === 'ko' ? 'ko-KR' : 'vi-VN'; r.interimResults = true; r.continuous = false;
+  r.onresult = function (e) {
+    var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+    heard = t; $('rtxt').value = t;
+  };
+  r.onerror = function (e) {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed')
+      toast('마이크 사용을 허용해 주세요 | Hãy cho phép dùng micro', 7000);
+    else if (e.error !== 'no-speech' && e.error !== 'aborted') toast('음성 인식 오류 | Lỗi: ' + e.error);
+  };
+  r.onend = function () {
+    if (rec === r) rec = null;
+    $('rmic').classList.remove('rec');
+    $('rtxt').value = '';
+    if (heard.trim()) roomSend(heard.trim());
+  };
+  rec = r; $('rmic').classList.add('rec');
+  try { r.start(); } catch (e) { rec = null; $('rmic').classList.remove('rec'); }
+}
+function roomShare() {
+  var u = location.origin + location.pathname + '#k=' + key() + '&r=' + room.code;
+  copy(u);
 }
 function loadHist() {
   var list = $('hlist'); list.textContent = ''; list.appendChild(el('div', 'hint', '불러오는 중… | Đang tải…'));
@@ -341,6 +513,17 @@ $('paste').onclick = function () {
 };
 $('tChat').onclick = showChat;
 $('tHist').onclick = showHist;
+$('tRoom').onclick = showRoom;
+$('pKo').onclick = function () { pickLang('ko'); };
+$('pVi').onclick = function () { pickLang('vi'); };
+$('rOk').onclick = roomSave;
+$('rset').onclick = openRoomSet;
+$('rshare').onclick = roomShare;
+$('rmic').onclick = roomMic;
+$('rgo').onclick = function () { var t = $('rtxt').value; $('rtxt').value = ''; roomSend(t); };
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden && $('room').style.display !== 'none') roomPoll();
+});
 $('hgo').onclick = loadHist;
 $('tSpk').onclick = function () {
   autoSpeak = !autoSpeak; this.classList.toggle('on', autoSpeak);
@@ -355,6 +538,7 @@ function loadInfo() {
   }).catch(function () {});
 }
 if (!key()) askKey(); else loadInfo();
+if (window.openRoomFirst) showRoom();
 </script>
 </body>
 </html>
