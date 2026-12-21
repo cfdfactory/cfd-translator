@@ -85,7 +85,7 @@ a.lnk{color:#fff;font-size:20px;text-decoration:none;padding:0 4px}
 .qm .o{font-size:27px;font-weight:700;line-height:1.3;margin-top:4px;white-space:pre-wrap;word-break:break-word}
 .qm .o.wait{font-size:17px;font-weight:400;color:#9aa8a2}
 .qm button{margin-top:6px;border:1px solid #c5d1cc;background:#fff;border-radius:16px;padding:6px 12px;font-size:14px}
-#qlive{min-height:0;padding:0 12px;font-size:20px;font-weight:600;color:#b3261e;background:#fff}
+#qlive{min-height:0;padding:0 12px;font-size:22px;font-weight:600;color:#b3261e;background:#fff}
 #qlive:not(:empty){padding:10px 12px;border-top:1px solid #dde5e1}
 #qbtns{display:flex;flex-direction:column;gap:8px;padding:8px;background:#fff;border-top:1px solid #dde5e1}
 .qb{border:0;border-radius:20px;color:#fff;font-size:24px;font-weight:700;min-height:22vh;line-height:1.3}
@@ -351,29 +351,96 @@ function setMic(dir) {
   $('mVi').classList.toggle('rec', dir === 'vi2ko');
 }
 function mic(dir) {
-  if (rec) { try { rec.stop(); } catch (e) {} return; }
-  if (!SR) { toast('이 브라우저는 음성 인식이 안 됩니다. 크롬(Chrome)으로 열어주세요 | Trình duyệt không hỗ trợ, hãy mở bằng Chrome', 6000); return; }
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
-  var r = new SR(), heard = '';
-  r.lang = langOf(dir, false); r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+  listenStart(langOf(dir, false), 'chat-' + dir, function (on, t) {
+    setMic(on ? dir : null);
+    $('live').textContent = on ? (t || LISTEN_TXT) : '';
+  }, function (text) { send(text, dir, 'voice'); });
+}
+
+/* ----- 계속 듣기 도우미 | Nghe liên tục ----- */
+// 한 번 누르면 계속 듣고, 2초 조용하면 끝. 다시 누르면 바로 멈춤. 끊기면 저절로 다시 들음.
+// Bấm một lần là nghe liên tục, im 2 giây thì xong. Bấm lại là dừng ngay. Bị ngắt thì tự nghe lại.
+var LS = null, SILENCE_MS = 2000, NOTHING_MS = 9000;
+var LISTEN_TXT = '🎤 듣는 중… 말하세요 | Đang nghe… hãy nói';
+function lsJoin(acc, seg) {
+  seg = String(seg || '').trim(); if (!seg) return acc;
+  if (!acc) return seg;
+  if (seg.indexOf(acc) === 0) return seg;            // 앞 글자를 다시 보내는 폰 | máy gửi lặp lại
+  if (acc.slice(-seg.length) === seg) return acc;
+  return acc + ' ' + seg;
+}
+function lsText(l) { return (l.base + ' ' + l.cur).replace(/\s+/g, ' ').trim(); }
+function lsArm(l) {
+  clearTimeout(l.timer);
+  l.timer = setTimeout(function () { if (LS === l) listenStop(); }, lsText(l) ? SILENCE_MS : NOTHING_MS);
+}
+function lsFinish(l) {
+  if (l.finished) return;
+  l.finished = true; clearTimeout(l.timer);
+  if (LS === l) LS = null;
+  var text = lsText(l);
+  l.onState(false, '');
+  if (l.cancel) return;
+  if (text) l.onDone(text);
+  else if (!l.userStop) toast('말소리가 안 들렸어요. 마이크 가까이에서 다시 눌러 주세요 | Không nghe thấy, nói gần micro rồi bấm lại', 3500);
+}
+function listenStop(cancel) {
+  var l = LS; if (!l) return;
+  l.done = true; if (cancel) l.cancel = true;
+  clearTimeout(l.timer);
+  if (l.running) { try { l.r.stop(); } catch (e) { lsFinish(l); } }
+  else lsFinish(l);
+}
+function lsRun(l) {
+  var r = new SR(); l.r = r;
+  r.lang = l.lang; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
   r.onresult = function (e) {
-    var t = '';
-    for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
-    heard = t; $('live').textContent = t;
+    var fin = '', mid = '';
+    for (var i = 0; i < e.results.length; i++) {
+      var t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) fin = lsJoin(fin, t); else mid += t;
+    }
+    l.cur = (fin + ' ' + mid).trim();
+    l.onState(true, lsText(l));
+    lsArm(l);
   };
   r.onerror = function (e) {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed')
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      l.done = true; l.cancel = true;
       toast('마이크 사용을 허용해 주세요 (주소창 왼쪽 아이콘 → 권한 → 마이크) | Hãy cho phép dùng micro', 7000);
-    else if (e.error !== 'no-speech' && e.error !== 'aborted')
-      toast('음성 인식 오류 | Lỗi nhận giọng nói: ' + e.error);
+    } else if (e.error === 'audio-capture') {
+      l.done = true; l.cancel = true;
+      toast('마이크를 찾을 수 없어요 | Không tìm thấy micro', 6000);
+    } else if (e.error === 'network') {
+      toast('인터넷이 느려서 음성 인식이 끊겼어요. 다시 듣는 중 | Mạng chậm, đang nghe lại', 2500);
+    }
   };
   r.onend = function () {
-    if (rec === r) { rec = null; setMic(null); }
-    $('live').textContent = '';
-    if (heard.trim()) send(heard.trim(), dir, 'voice');
+    l.running = false;
+    l.base = lsText(l); l.cur = '';
+    if (!l.done && LS === l && l.restarts < 40) {
+      l.restarts++;
+      setTimeout(function () { if (!l.done && LS === l) lsRun(l); else lsFinish(l); }, 120);
+      return;
+    }
+    lsFinish(l);
   };
-  rec = r; setMic(dir);
-  try { r.start(); } catch (e) { rec = null; setMic(null); toast('마이크를 시작하지 못했습니다 | Không bật được micro'); }
+  l.running = true;
+  try { r.start(); } catch (e) { l.running = false; lsFinish(l); }
+}
+function listenStart(lang, tag, onState, onDone) {
+  if (LS) {
+    var same = LS.tag === tag;
+    LS.userStop = true; listenStop();
+    if (same) return;
+  }
+  if (!SR) { toast('이 브라우저는 음성 인식이 안 됩니다. 크롬(Chrome)으로 열어주세요 | Hãy mở bằng Chrome', 6000); return; }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  var l = { tag: tag, lang: lang, base: '', cur: '', onState: onState, onDone: onDone, restarts: 0 };
+  LS = l;
+  onState(true, '');
+  lsArm(l);
+  lsRun(l);
 }
 
 /* ----- 말풍선 | Khung chat ----- */
@@ -467,6 +534,7 @@ function showPane(p) {
   $('tHist').classList.toggle('on', p === 'hist');
   $('tRoom').classList.toggle('on', p === 'room');
   if (p !== 'room') { roomStop(); hfOff(); }
+  if (LS && LS.tag.split('-')[0] !== p) listenStop(true);
 }
 function showChat() { showPane('chat'); }
 function showHist() { showPane('hist'); loadHist(); }
@@ -563,6 +631,7 @@ function roomSend(text) {
   });
 }
 function roomMic(auto) {
+  if (LS) listenStop(true);
   if (rec) { if (!auto) { hfOff(); try { rec.stop(); } catch (e) {} } return; }
   if (!SR) { toast('이 브라우저는 음성 인식이 안 됩니다. 크롬(Chrome)으로 열어주세요 | Hãy mở bằng Chrome', 6000); return; }
   if ('speechSynthesis' in window) speechSynthesis.cancel();
@@ -600,28 +669,10 @@ function qSetBtn(dir) {
   $('qVi').classList.toggle('rec', dir === 'vi2ko');
 }
 function qMic(dir) {
-  if (qrec) { var same = qrec.dir === dir; try { qrec.stop(); } catch (e) {} if (same) return; }
-  if (!SR) { toast('이 브라우저는 음성 인식이 안 됩니다. 크롬(Chrome)으로 열어주세요 | Hãy mở bằng Chrome', 6000); return; }
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
-  var r = new SR(), heard = '';
-  r.dir = dir; r.lang = dir === 'ko2vi' ? 'ko-KR' : 'vi-VN'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
-  r.onresult = function (e) {
-    var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
-    heard = t; $('qlive').textContent = t;
-  };
-  r.onerror = function (e) {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed')
-      toast('마이크 사용을 허용해 주세요 (주소창 왼쪽 아이콘 → 권한 → 마이크) | Hãy cho phép dùng micro', 7000);
-    else if (e.error === 'no-speech') toast('말소리가 안 들렸어요. 다시 눌러 주세요 | Không nghe thấy, bấm lại', 2500);
-    else if (e.error !== 'aborted') toast('음성 인식 오류 | Lỗi nhận giọng nói: ' + e.error);
-  };
-  r.onend = function () {
-    if (qrec === r) { qrec = null; qSetBtn(null); }
-    $('qlive').textContent = '';
-    if (heard.trim()) qSend(heard.trim(), dir);
-  };
-  qrec = r; qSetBtn(dir);
-  try { r.start(); } catch (e) { qrec = null; qSetBtn(null); toast('마이크를 시작하지 못했습니다 | Không bật được micro'); }
+  listenStart(dir === 'ko2vi' ? 'ko-KR' : 'vi-VN', 'quick-' + dir, function (on, t) {
+    qSetBtn(on ? dir : null);
+    $('qlive').textContent = on ? (t || LISTEN_TXT) : '';
+  }, function (text) { qSend(text, dir); });
 }
 function qSend(text, dir) {
   var h = $('qhint'); if (h) h.remove();
@@ -785,28 +836,11 @@ function msgSend(text, mode) {
   });
 }
 function msgMic() {
-  if (mrec) { try { mrec.stop(); } catch (e) {} return; }
-  if (!SR) { toast('이 브라우저는 음성 인식이 안 됩니다. 크롬(Chrome)으로 열어주세요 | Hãy mở bằng Chrome', 6000); return; }
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
-  var r = new SR(), heard = '';
-  r.lang = 'ko-KR'; r.interimResults = true; r.continuous = false;
-  r.onresult = function (e) {
-    var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
-    heard = t; $('mtxt').value = t;
-  };
-  r.onerror = function (e) {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed')
-      toast('마이크 사용을 허용해 주세요 | Hãy cho phép dùng micro', 7000);
-    else if (e.error !== 'no-speech' && e.error !== 'aborted') toast('음성 인식 오류 | Lỗi: ' + e.error);
-  };
-  r.onend = function () {
-    if (mrec === r) mrec = null;
-    $('mmic').classList.remove('rec');
-    $('mtxt').value = '';
-    if (heard.trim()) msgSend(heard.trim(), 'voice');
-  };
-  mrec = r; $('mmic').classList.add('rec');
-  try { r.start(); } catch (e) { mrec = null; $('mmic').classList.remove('rec'); }
+  listenStart('ko-KR', 'msg', function (on, t) {
+    $('mmic').classList.toggle('rec', on);
+    $('mtxt').value = on ? t : '';
+    if (on && !t) $('mtxt').placeholder = LISTEN_TXT; else $('mtxt').placeholder = '한국어 쓰기 / 베트남어 붙여넣기 | Gõ tiếng Hàn / dán tiếng Việt';
+  }, function (text) { msgSend(text, 'voice'); });
 }
 
 function loadHist() {
