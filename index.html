@@ -106,6 +106,10 @@ a.lnk{color:#fff;font-size:20px;text-decoration:none;padding:0 4px}
 #mmic small{display:block;font-size:12px;font-weight:400;opacity:.9}
 #mmic.rec,#rmic.hf{animation:pulse 1s infinite;background:#111}
 #rhf.on,#rvo.on{background:#0f5c4a;color:#fff}
+/* 확인 필요 | Cần xác nhận */
+.ask{background:#fff3cd;color:#6b3f00;border:1px solid #f0c36d;border-radius:10px;padding:7px 10px;margin:6px 0;font-size:14px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
+.ask b{display:block}
+.raw{font-size:12px;color:#8a9892;margin-top:2px;white-space:pre-wrap;word-break:break-word}
 /* TV 자막 | Phụ đề TV */
 #tv{position:fixed;inset:0;background:#000;color:#fff;display:none;flex-direction:column;z-index:20;padding:2vh 3vw}
 #tvTop{display:flex;align-items:center;gap:10px;font-size:2.4vh;color:#9fb;margin-bottom:1vh}
@@ -165,8 +169,8 @@ a.lnk{color:#fff;font-size:20px;text-decoration:none;padding:0 4px}
 <section id="msg">
   <div id="mlist"><div class="hint" id="mhint">
     메시지 | Tin nhắn (Zalo)<br><br>
-    한국어로 말하거나 쓰면 <b>베트남어 + (한국어)</b>가 한 덩어리로 나옵니다. [복사]를 눌러 잘로에 붙이세요.<br>
-    Nói hoặc gõ tiếng Hàn → ra <b>tiếng Việt + (tiếng Hàn)</b>, bấm [Chép] rồi dán vào Zalo.<br><br>
+    한국어로 말하거나 쓰면 오타를 먼저 정리한 뒤 <b>베트남어 + (정리한 한국어)</b>가 한 덩어리로 나옵니다. [복사]를 눌러 잘로에 붙이세요.<br>
+    Nói hoặc gõ tiếng Hàn → app chỉnh câu trước, rồi ra <b>tiếng Việt + (tiếng Hàn đã chỉnh)</b>, bấm [Chép] rồi dán vào Zalo.<br><br>
     직원이 보낸 베트남어를 붙여넣으면 원문과 한국어가 같이 나옵니다.<br>
     Dán tin nhắn tiếng Việt của nhân viên → thấy nguyên văn và tiếng Hàn.
   </div></div>
@@ -308,6 +312,12 @@ function el(tag, cls, text) {
   if (text != null) e.textContent = text;
   return e;
 }
+/* ----- 정리한 한국어 · 확인 필요 | Tiếng Hàn đã chỉnh · Cần xác nhận ----- */
+function askBox(ask) {
+  var d = el('div', 'ask'); d.appendChild(el('b', '', '⚠ 확인 필요 | Cần xác nhận')); d.appendChild(document.createTextNode(ask)); return d;
+}
+// 한→베 복사: 정리한 한국어 + 베트남어 | Chép: tiếng Hàn đã chỉnh + tiếng Việt
+function bothText(it) { return it.dir === 'ko2vi' ? (it.tidy || it.src) + '\n' + it.out : it.out; }
 function toast(msg, ms) {
   var t = $('toast'); t.textContent = msg; t.style.display = 'block';
   clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.style.display = 'none'; }, ms || 3500);
@@ -448,15 +458,17 @@ function fill(box, it) {
   box.textContent = '';
   box.className = 'msg ' + it.dir;
   box.appendChild(el('div', 'meta', (it.dir === 'ko2vi' ? '한국어 → Tiếng Việt' : 'Tiếng Việt → 한국어') + (it.t ? ' · ' + fmt(it.t) : '')));
-  box.appendChild(el('div', 'src', it.src));
-  if (it.pending) { box.appendChild(el('div', 'out wait', '번역 중… | Đang dịch…')); return; }
+  box.appendChild(el('div', 'src', it.tidy || it.src));
+  if (it.showRaw && it.tidy && it.tidy !== it.src) box.appendChild(el('div', 'raw', '쓴 글 | Câu gốc: ' + it.src));
+  if (it.pending) { box.appendChild(el('div', 'out wait', it.dir === 'ko2vi' ? '정리하고 번역 중… | Đang chỉnh câu và dịch…' : '번역 중… | Đang dịch…')); return; }
   if (it.error) { box.appendChild(el('div', 'out wait', '⚠ ' + it.error)); return; }
   box.appendChild(el('div', 'out', it.out));
+  if (it.ask) box.appendChild(askBox(it.ask));
   if (it.fixed) box.appendChild(el('span', 'chip fx', '고친 문장 | Câu đã sửa'));
   (it.used || []).forEach(function (u) { if (u) box.appendChild(el('span', 'chip', u)); });
   var a = el('div', 'acts');
   var b1 = el('button', '', '🔊 듣기 | Nghe'); b1.onclick = function () { speak(it.out, langOf(it.dir, true)); };
-  var b2 = el('button', '', '📋 복사 | Chép'); b2.onclick = function () { copy(it.out); };
+  var b2 = el('button', '', '📋 복사 | Chép'); b2.onclick = function () { copy(bothText(it)); };
   var b3 = el('button', '', '✏️ 고치기 | Sửa'); b3.onclick = function () { openFix(it, box); };
   a.appendChild(b1); a.appendChild(b2); a.appendChild(b3);
   box.appendChild(a);
@@ -469,7 +481,7 @@ function send(text, dir, mode) {
   $('chat').appendChild(box); $('chat').scrollTop = 1e9;
   api('translate', [text, dir, mode]).then(function (r) {
     if (!r || !r.ok) { it.pending = false; it.error = (r && r.msg) || '실패 | Lỗi'; fill(box, it); return; }
-    it.pending = false; it.id = r.id; it.out = r.out; it.used = r.used; it.fixed = r.fixed; it.t = r.t;
+    it.pending = false; it.id = r.id; it.out = r.out; it.used = r.used; it.fixed = r.fixed; it.t = r.t; it.tidy = r.tidy; it.ask = r.ask;
     fill(box, it); $('chat').scrollTop = 1e9;
     if (autoSpeak) speak(it.out, langOf(dir, true));
   }).catch(function (e) {
@@ -497,7 +509,7 @@ function copy(t) {
 /* ----- 고치기 | Sửa ----- */
 function openFix(it, box) {
   fixing = { it: it, box: box };
-  $('fSrc').textContent = it.src; $('fOut').value = it.out; $('fVi').value = ''; $('fKo').value = '';
+  $('fSrc').textContent = it.tidy || it.src; $('fOut').value = it.out; $('fVi').value = ''; $('fKo').value = '';
   $('ov').style.display = 'flex';
 }
 function saveFix() {
@@ -509,7 +521,7 @@ function saveFix() {
   var changed = out !== it.out;
   if (!changed && !vi) { $('ov').style.display = 'none'; fixing = null; return; }
   $('fOk').disabled = true;
-  api('saveFix', [it.id || '', it.dir, it.src, changed ? out : '', vi, ko]).then(function () {
+  api('saveFix', [it.id || '', it.dir, it.src, changed ? out : '', vi, ko, it.tidy || '']).then(function () {
     $('fOk').disabled = false; $('ov').style.display = 'none';
     if (changed) { it.out = out; it.fixed = true; fill(box, it); }
     fixing = null;
@@ -594,11 +606,12 @@ function roomPoll() {
 function roomBox(m) {
   var mine = m.name === room.name && m.lang === room.lang;
   var b = el('div', 'rm' + (mine ? ' me' : ''));
-  var big = room.lang === 'ko' ? m.ko : m.vi, sm = room.lang === 'ko' ? m.vi : m.ko;
+  var ko = m.tko || m.ko, big = room.lang === 'ko' ? ko : m.vi, sm = room.lang === 'ko' ? m.vi : ko;
   b.appendChild(el('div', 'who', (m.lang === 'ko' ? '🇰🇷 ' : '🇻🇳 ') + m.name + (m.t ? ' · ' + fmt(m.t).slice(6) : '')));
   if (m.pending) { b.appendChild(el('div', 'big', m.ko || m.vi)); b.appendChild(el('div', 'wait', '번역 중… | Đang dịch…')); return b; }
   b.appendChild(el('div', 'big', big));
   b.appendChild(el('div', 'sm', sm));
+  if (m.ask) b.appendChild(askBox(m.ask));
   return b;
 }
 function roomShow(m) {
@@ -614,7 +627,7 @@ function roomShow(m) {
   $('rlist').scrollTop = 1e9;
   tvAdd(m);
   var mine = m.name === room.name && m.lang === room.lang;
-  if (!mine && !room.first && room.voice) roomSpeak(room.lang === 'ko' ? m.ko : m.vi);
+  if (!mine && !room.first && room.voice) roomSpeak(room.lang === 'ko' ? (m.tko || m.ko) : m.vi);
 }
 function roomSend(text) {
   text = String(text || '').trim();
@@ -677,15 +690,22 @@ function qMic(dir) {
 function qSend(text, dir) {
   var h = $('qhint'); if (h) h.remove();
   var b = el('div', 'qm ' + dir);
-  b.appendChild(el('div', 's', (dir === 'ko2vi' ? '🇰🇷 ' : '🇻🇳 ') + text));
-  var o = el('div', 'o wait', '번역 중… | Đang dịch…'); b.appendChild(o);
+  var sEl = el('div', 's', (dir === 'ko2vi' ? '🇰🇷 ' : '🇻🇳 ') + text); b.appendChild(sEl);
+  var o = el('div', 'o wait', dir === 'ko2vi' ? '정리하고 번역 중… | Đang chỉnh câu và dịch…' : '번역 중… | Đang dịch…'); b.appendChild(o);
   $('qlist').appendChild(b); $('qlist').scrollTop = 1e9;
   api('translate', [text, dir, 'voice']).then(function (r) {
     if (!r || !r.ok) throw new Error((r && r.msg) || '실패 | Lỗi');
     o.className = 'o'; o.textContent = (dir === 'ko2vi' ? '🇻🇳 ' : '🇰🇷 ') + r.out;
+    if (r.tidy) sEl.textContent = '🇰🇷 ' + r.tidy;
+    if (r.ask) b.appendChild(askBox(r.ask));
     var lang = dir === 'ko2vi' ? 'vi-VN' : 'ko-KR';
     var again = el('button', '', '🔊 다시 듣기 | Nghe lại'); again.onclick = function () { speak(r.out, lang); };
     b.appendChild(again);
+    if (dir === 'ko2vi') {
+      var cp = el('button', '', '📋 복사 | Chép'); cp.style.marginLeft = '6px';
+      cp.onclick = function () { copy(bothText({ dir: dir, src: text, tidy: r.tidy, out: r.out })); };
+      b.appendChild(cp);
+    }
     $('qlist').scrollTop = 1e9;
     if (autoSpeak) speak(r.out, lang);
   }).catch(function (e) {
@@ -738,7 +758,7 @@ function tvDraw() {
     var b = el('div', 'tvm');
     b.appendChild(el('div', 'n', (m.lang === 'ko' ? '🇰🇷 ' : '🇻🇳 ') + m.name));
     b.appendChild(el('div', 'v', m.vi));
-    b.appendChild(el('div', 'k', m.ko));
+    b.appendChild(el('div', 'k', m.tko || m.ko));
     L.appendChild(b);
   });
   if (!tvMsgs.length) L.appendChild(el('div', 'tvm', '말하면 여기에 자막이 나옵니다 | Phụ đề sẽ hiện ở đây'));
@@ -781,7 +801,7 @@ function minutesText(list) {
     var t = new Date(m.t);
     out.push('[' + p(t.getHours()) + ':' + p(t.getMinutes()) + '] ' + (m.lang === 'ko' ? '🇰🇷 ' : '🇻🇳 ') + m.name);
     out.push('VI: ' + m.vi);
-    out.push('KO: ' + m.ko);
+    out.push('KO: ' + (m.tko || m.ko));
     out.push('');
   });
   return out.join('\n');
@@ -812,7 +832,7 @@ function msgCard(dir, src) {
   var h = $('mhint'); if (h) h.remove();
   var c = el('div', 'mc ' + (dir === 'ko2vi' ? 'outg' : 'in'));
   c.appendChild(el('div', 'lbl', dir === 'ko2vi' ? '보낼 글 | Tin gửi đi' : '받은 글 | Tin nhận được'));
-  c.appendChild(el('div', 'vi', dir === 'vi2ko' ? src : '번역 중… | Đang dịch…'));
+  c.appendChild(el('div', 'vi', dir === 'vi2ko' ? src : '정리하고 번역 중… | Đang chỉnh câu và dịch…'));
   c.appendChild(el('div', 'ko', dir === 'ko2vi' ? '(' + src + ')' : '번역 중… | Đang dịch…'));
   $('mlist').appendChild(c); $('mlist').scrollTop = 1e9;
   return c;
@@ -823,9 +843,10 @@ function msgSend(text, mode) {
   var c = msgCard(dir, text);
   api('translate', [text, dir, mode]).then(function (r) {
     if (!r || !r.ok) throw new Error((r && r.msg) || '실패 | Lỗi');
-    var vi = dir === 'ko2vi' ? r.out : text, ko = dir === 'ko2vi' ? text : r.out;
+    var vi = dir === 'ko2vi' ? r.out : text, ko = dir === 'ko2vi' ? (r.tidy || text) : r.out;
     c.children[1].textContent = vi;
     c.children[2].textContent = '(' + ko + ')';
+    if (r.ask) c.appendChild(askBox(r.ask));
     var block = vi + '\n(' + ko + ')';
     var b = el('button', 'cp', dir === 'ko2vi' ? '📋 복사 → 잘로에 붙이기 | Chép → dán Zalo' : '📋 둘 다 복사 | Chép cả hai');
     b.onclick = function () { copy(block); };
@@ -850,7 +871,7 @@ function loadHist() {
   api('getHistory', [$('hq').value, from, to]).then(function (rows) {
     list.textContent = '';
     if (!rows.length) { list.appendChild(el('div', 'hint', '기록이 없습니다 | Không có lịch sử')); return; }
-    rows.forEach(function (it) { var b = el('div'); fill(b, it); list.appendChild(b); });
+    rows.forEach(function (it) { it.showRaw = true; var b = el('div'); fill(b, it); list.appendChild(b); });
   }).catch(function (e) {
     list.textContent = ''; list.appendChild(el('div', 'hint', '불러오기 실패 | Tải lỗi: ' + (e && e.message || e)));
   });
