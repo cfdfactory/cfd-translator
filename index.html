@@ -121,6 +121,39 @@ a.lnk{color:#fff;font-size:20px;text-decoration:none;padding:0 4px}
 .tvm .v{font-size:5vh;font-weight:700;line-height:1.25}
 .tvm .k{font-size:4.2vh;color:#cfe;line-height:1.25}
 #mtv{height:60vh;font-size:15px}
+/* 회의 자막 | Phụ đề họp */
+#rcap{flex:1 1 100%;background:#0f5c4a;color:#fff;font-weight:700;font-size:15px}
+#cap{position:fixed;inset:0;display:none;z-index:8;background:#eef2f0;flex-direction:column}
+#capBox{flex:1;display:flex;flex-direction:column;min-height:0;background:#eef2f0;color:#17211d;--z:1}
+#capTop{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:#fff;border-bottom:1px solid #dde5e1}
+#capTop b{flex:1 1 160px;font-size:15px}
+#capTop .sbtn{font-size:13px;height:42px;padding:0 10px}
+#capList{flex:1;min-height:0;overflow-y:auto;padding:12px 16px}
+#capList .hint{margin:20px 6px}
+.cm{padding:8px 0;border-top:1px solid #d5dfda}
+.cm:first-child{border-top:0}
+.cm .n{font-size:13px;color:#51605a}
+.cm .b{font-size:calc(21px*var(--z));line-height:1.35;color:#3f4d47;white-space:pre-wrap;word-break:break-word}
+.cm .o{font-size:calc(15px*var(--z));color:#51605a;white-space:pre-wrap;word-break:break-word}
+.cm:last-child .b{font-size:calc(32px*var(--z));font-weight:700;color:#17211d}
+#capMine{background:#fff;border-top:1px solid #dde5e1;padding:6px 16px;font-size:14px;color:#51605a;max-height:34%;overflow-y:auto}
+#capMine:empty{display:none}
+#capMine .m{padding:3px 0;word-break:break-word}
+#capMine .m.live{color:#b3261e;font-weight:600}
+#capMine .m.bad{color:#7a4b00}
+#capMine .m button{border:1px solid #c5d1cc;background:#fff;border-radius:14px;padding:5px 10px;font-size:13px;margin-left:6px;color:#17211d}
+#capCtl{display:flex;gap:8px;padding:8px 10px;background:#fff;border-top:1px solid #dde5e1}
+#capMic,#capMode{height:56px;border:0;border-radius:14px;font-size:16px;font-weight:700;line-height:1.25;touch-action:none;user-select:none}
+#capMic{flex:1;background:#5b6762;color:#fff}
+#capMic.on{background:#0f5c4a}#capMic.talk{background:#b3261e}
+#capMode{background:#e3ebe7;color:#17211d;font-size:13px;padding:0 12px;font-weight:400}
+#capAway{display:none;flex:1;align-items:center;justify-content:center;text-align:center;padding:20px;line-height:1.7}
+#cap.away #capAway{display:flex}
+body.pip #capTop{display:none}
+body.pip #capList{padding:6px 12px}
+body.pip #capCtl{padding:6px 8px}
+body.pip #capMic,body.pip #capMode{height:44px;font-size:13px}
+body.pip #capMine{padding:4px 12px;font-size:13px}
 @media (max-width:420px){header b{display:none}.tab{padding:6px 8px;font-size:13px}}
 </style>
 </head>
@@ -187,6 +220,7 @@ a.lnk{color:#fff;font-size:20px;text-decoration:none;padding:0 4px}
 <section id="room">
   <div id="rbar">
     <b id="rme"></b>
+    <button class="sbtn" id="rcap">💬 회의 자막 (글자만) | Phụ đề họp (chỉ chữ)</button>
     <button class="sbtn" id="rvo">🔊 번역 목소리<br>Giọng dịch</button>
     <button class="sbtn" id="rhf">계속 듣기<br>Nghe liên tục</button>
     <button class="sbtn" id="rlog">회의록<br>Biên bản</button>
@@ -202,6 +236,27 @@ a.lnk{color:#fff;font-size:20px;text-decoration:none;padding:0 4px}
     </div>
     <button id="rmic"></button>
   </div>
+</section>
+
+<section id="cap">
+  <div id="capBox">
+    <div id="capTop">
+      <b id="capMe"></b>
+      <button class="sbtn" id="capSmall" aria-label="글자 작게 | Chữ nhỏ">가 −</button>
+      <button class="sbtn" id="capBig" aria-label="글자 크게 | Chữ to">가 +</button>
+      <button class="sbtn go" id="capPop">작은 창으로 띄우기<br>Cửa sổ nhỏ</button>
+      <button class="sbtn" id="capLink">자막 링크 복사<br>Chép link phụ đề</button>
+      <button class="sbtn" id="capSet">이름·언어<br>Tên, ngôn ngữ</button>
+      <button class="sbtn" id="capX">닫기<br>Đóng</button>
+    </div>
+    <div id="capList"></div>
+    <div id="capMine"></div>
+    <div id="capCtl">
+      <button id="capMic"></button>
+      <button id="capMode"></button>
+    </div>
+  </div>
+  <div id="capAway">자막이 작은 창에 떠 있습니다. 이 탭은 닫지 마세요.<br>Phụ đề đang ở cửa sổ nhỏ. Đừng đóng tab này.</div>
 </section>
 
 <div class="ov" id="rov"><div class="dlg">
@@ -283,6 +338,7 @@ var rec = null, autoSpeak = true, fixing = null, voiceWarned = false, toastTimer
   var r = location.hash.match(/r=([A-Za-z0-9]+)/);
   if (m) localStorage.setItem('cfdKey', m[1]);
   if (r) { localStorage.setItem('cfdRoom', r[1].toUpperCase()); window.openRoomFirst = true; }
+  if (r && /[#&]c=1/.test(location.hash)) window.openCapFirst = true;
   if (m || r) history.replaceState(null, '', location.pathname);
 })();
 function key() { return localStorage.getItem('cfdKey') || ''; }
@@ -579,6 +635,7 @@ function roomSave() {
   localStorage.setItem('cfdName', n); localStorage.setItem('cfdLang', pickVal); localStorage.setItem('cfdRoom', c);
   $('rov').style.display = 'none';
   if (changedRoom) { room.since = 0; room.seen = {}; room.first = true; $('rlist').textContent = ''; }
+  if (CAP.want || CAP.on) { CAP.want = false; if (changedRoom) CAP.msgs = []; capOpen(); return; }
   roomStart();
 }
 function roomUi() {
@@ -596,11 +653,14 @@ function roomStop() { if (room.timer) { clearTimeout(room.timer); room.timer = n
 function roomPoll() {
   roomStop();
   if ($('room').style.display === 'none') return;
-  api('roomGet', [room.code, room.since]).then(function (list) {
-    (list || []).forEach(roomShow);
+  if (room.busy && Date.now() - room.busy < 20000) return;
+  var code = room.code, tk = room.busy = Date.now();
+  api('roomGet', [code, room.since]).then(function (list) {
+    if (code === room.code) { (list || []).forEach(function (m) { roomShow(m); }); room.first = false; }
   }).catch(function () {}).then(function () {
-    room.first = false;
-    room.timer = setTimeout(roomPoll, document.hidden ? 8000 : 2000);
+    if (room.busy === tk) room.busy = 0;
+    if (CAP.on) return; // 자막 화면은 capTick 이 부름 | Màn hình phụ đề do capTick gọi
+    roomStop(); room.timer = setTimeout(roomPoll, document.hidden ? 8000 : 2000);
   });
 }
 function roomBox(m) {
@@ -614,8 +674,9 @@ function roomBox(m) {
   if (m.ask) b.appendChild(askBox(m.ask));
   return b;
 }
-function roomShow(m) {
-  if (m.t > room.since) room.since = m.t;
+function roomShow(m, own) {
+  // 내가 올린 글로는 시각을 안 옮김: 그 사이 올라온 남의 글을 놓치지 않게 | Không bỏ sót câu của người khác
+  if (!own && m.t > room.since) room.since = m.t;
   if (room.seen[m.id]) return;
   var h = $('rlist').querySelector('.hint'); if (h) h.remove();
   var b = roomBox(m);
@@ -625,9 +686,9 @@ function roomShow(m) {
   if (p && p.parentNode) { p.replaceWith(b); delete room.pend[pk]; } else $('rlist').appendChild(b);
   room.seen[m.id] = 1;
   $('rlist').scrollTop = 1e9;
-  tvAdd(m);
+  tvAdd(m); capAdd(m, room.first);
   var mine = m.name === room.name && m.lang === room.lang;
-  if (!mine && !room.first && room.voice) roomSpeak(room.lang === 'ko' ? (m.tko || m.ko) : m.vi);
+  if (!mine && !room.first && room.voice && !CAP.on) roomSpeak(room.lang === 'ko' ? (m.tko || m.ko) : m.vi);
 }
 function roomSend(text) {
   text = String(text || '').trim();
@@ -825,6 +886,228 @@ function saveMinutes() {
   document.body.appendChild(a); a.click(); a.remove();
 }
 
+/* ----- 회의 자막 | Phụ đề họp ----- */
+// 상대방 말은 내 언어로 크게, 내 말은 상대방 화면에. 목소리는 안 나옴. 미트 옆이나 서류 위에 작은 창으로 띄움.
+// Lời người khác hiện to bằng ngôn ngữ của tôi, lời tôi hiện trên màn hình người khác. Không đọc to.
+var CAP = {
+  on: false, live: false, holding: false, want: false, r: null, from: 0, again: 0, polled: 0, pip: null, worker: null,
+  hold: localStorage.getItem('cfdCapMode') === 'hold', z: Number(localStorage.getItem('cfdCapSize')) || 1,
+  off: 0, rtt: 1e9, syncN: 0, syncAt: 0,
+  cid: Math.random().toString(36).slice(2, 12), msgs: [], mine: [], seg: null
+};
+var CAP_SILENCE = 1200, CAP_MAX = 15000;
+var cE = {};
+['cap', 'capBox', 'capMe', 'capList', 'capMine', 'capMic', 'capMode', 'capPop', 'capSet', 'capX', 'capLink', 'capSmall', 'capBig', 'capAway']
+  .forEach(function (id) { cE[id] = $(id); }); // 작은 창으로 옮겨도 계속 쓰려고 미리 잡아 둠
+
+function capOpen() {
+  if ($('room').style.display === 'none') showPane('room');
+  if (!room.name || !room.lang) { CAP.want = true; openRoomSet(); return; }
+  hfOff(); if (LS) listenStop(true);
+  if (rec) { try { rec.abort(); } catch (e) {} }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  roomQ = []; roomUi(); roomStop();
+  CAP.on = true; cE.cap.style.display = 'flex';
+  if (!CAP.seg) CAP.seg = capNew();
+  if (!CAP.worker) {
+    // 탭이 뒤에 가려져도 느려지지 않게 시계는 따로 돌림 | Đồng hồ chạy riêng để tab ẩn không bị chậm
+    try {
+      CAP.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(1)},250)'], { type: 'text/javascript' })));
+      CAP.worker.onmessage = capTick;
+    } catch (e) { var id = setInterval(capTick, 250); CAP.worker = { terminate: function () { clearInterval(id); } }; }
+  }
+  capUi(); capDraw(); capMineDraw();
+}
+function capClose() {
+  capMicOff(); CAP.on = false;
+  if (CAP.pip) CAP.pip.close();
+  if (CAP.worker) { CAP.worker.terminate(); CAP.worker = null; }
+  cE.cap.style.display = 'none'; roomStart();
+}
+function capUi() {
+  var ko = room.lang === 'ko';
+  cE.capBox.style.setProperty('--z', CAP.z);
+  cE.capMe.textContent = (ko ? '🇰🇷 ' : '🇻🇳 ') + room.name + ' · 방 | Phòng ' + room.code;
+  cE.capMode.innerHTML = CAP.hold ? '자동 듣기로<br>Tự động nghe' : '누르고 말하기로<br>Giữ để nói';
+  var m = cE.capMic;
+  m.className = CAP.hold ? (CAP.holding ? 'talk' : 'on') : (CAP.live ? 'on' : '');
+  m.innerHTML = CAP.hold
+    ? (CAP.holding ? '🎤 말하세요… | Hãy nói…' : '누르고 말하기 (스페이스바)<br>Giữ để nói (phím cách)')
+    : (CAP.live ? '🎤 듣는 중 · 누르면 마이크 끔<br>Đang nghe · bấm để tắt mic' : '🔇 마이크 꺼짐 · 누르면 시작<br>Mic tắt · bấm để bắt đầu');
+}
+function capDraw() {
+  var L = cE.capList; L.textContent = '';
+  if (!CAP.msgs.length) {
+    var h = el('div', 'hint'); h.innerHTML = '상대방이 말하면 여기에 번역 자막이 나옵니다.<br>Khi người khác nói, phụ đề dịch sẽ hiện ở đây.'; L.appendChild(h); return;
+  }
+  CAP.msgs.slice(-12).forEach(function (m) {
+    var ko = m.tko || m.ko, b = el('div', 'cm');
+    b.appendChild(el('div', 'n', (m.lang === 'ko' ? '🇰🇷 ' : '🇻🇳 ') + m.name));
+    b.appendChild(el('div', 'b', room.lang === 'ko' ? ko : m.vi));
+    b.appendChild(el('div', 'o', room.lang === 'ko' ? m.vi : ko));
+    if (m.ask) b.appendChild(askBox(m.ask));
+    L.appendChild(b);
+  });
+  L.scrollTop = 1e9;
+}
+function capAdd(m, first) {
+  if (m.name === room.name && m.lang === room.lang) return;
+  if (first && Date.now() - m.t > 600000) return; // 지난 회의 글은 안 띄움 | Không hiện câu của cuộc họp cũ
+  CAP.msgs.push(m); if (CAP.msgs.length > 40) CAP.msgs.shift();
+  if (CAP.on) capDraw();
+}
+function capMineDraw() {
+  var B = cE.capMine; B.textContent = '';
+  var bad = CAP.mine.filter(function (x) { return x.st === 'drop' || x.st === 'err'; }).slice(-3);
+  var last = CAP.mine[CAP.mine.length - 1];
+  bad.forEach(function (x) {
+    var d = el('div', 'm bad', (x.st === 'drop' ? '겹쳐서 안 보냄 | Bị trùng, chưa gửi: ' : '⚠ 못 보냄 | Gửi lỗi (' + x.msg + '): ') + x.text);
+    var b = el('button', '', '보내기 | Gửi'); b.onclick = function () { capPost(x, true); };
+    var n = el('button', '', '지우기 | Xóa'); n.onclick = function () { x.st = 'gone'; capMineDraw(); };
+    d.appendChild(b); d.appendChild(n); B.appendChild(d);
+  });
+  if (last && (last.st === 'wait' || last.st === 'ok'))
+    B.appendChild(el('div', 'm', '나 | Tôi: ' + last.text + (last.st === 'ok' ? ' → ' + last.out : ' … 번역 중 | đang dịch')));
+  var t = CAP.seg && capText();
+  if (t) B.appendChild(el('div', 'm live', '🎤 ' + t));
+  B.scrollTop = 1e9;
+}
+
+/* 듣기 | Nghe */
+function capNew() { return { base: '', cur: '', mid: false, s: 0, last: 0, uid: Math.random().toString(36).slice(2, 12) }; }
+function capText() { return lsJoin(CAP.seg.base, CAP.seg.cur).trim(); }
+function capWant() { return CAP.on && (CAP.hold ? CAP.holding : CAP.live); }
+function capMicOn() {
+  if (!SR) { toast('이 브라우저는 음성 인식이 안 됩니다. 크롬(Chrome)으로 열어주세요 | Hãy mở bằng Chrome', 6000); return; }
+  CAP.live = true; CAP.again = 0; capRun(); capUi();
+}
+function capMicOff() {
+  CAP.live = false; CAP.holding = false;
+  if (CAP.r) { try { CAP.r.stop(); } catch (e) {} }
+  capUi();
+}
+function capHold(down) {
+  if (!CAP.on || !CAP.hold || CAP.holding === down) return;
+  if (down && !SR) { capMicOn(); return; }
+  CAP.holding = down; CAP.again = 0;
+  if (down) capRun(); else if (CAP.r) { try { CAP.r.stop(); } catch (e) {} }
+  capUi();
+}
+// 서버 시각에 맞춤: 가장 빨리 돌아온 응답을 기준으로 | Chỉnh giờ theo phản hồi nhanh nhất
+function capTalk(meta) {
+  var t0 = Date.now();
+  api('roomTalk', [room.code, meta || {}]).then(function (srv) {
+    var t1 = Date.now(), rtt = t1 - t0;
+    if (typeof srv === 'number' && rtt < CAP.rtt) { CAP.rtt = rtt; CAP.off = srv - (t0 + t1) / 2; }
+  }).catch(function () {});
+}
+function capSrv(t) { return Math.round(t + CAP.off); }
+function capRun() {
+  if (CAP.r || !capWant()) return;
+  var r = new SR(); CAP.r = r; CAP.from = 0;
+  r.lang = room.lang === 'ko' ? 'ko-KR' : 'vi-VN'; r.continuous = true; r.interimResults = true;
+  r.onresult = function (e) {
+    var fin = '', mid = '';
+    for (var i = CAP.from; i < e.results.length; i++) {
+      var t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) fin = lsJoin(fin, t); else mid += t;
+    }
+    var g = CAP.seg, before = capText();
+    g.cur = (fin + ' ' + mid).trim(); g.mid = !!mid.trim(); g.n = e.results.length;
+    var now = capText();
+    if (now && now !== before) {
+      g.last = Date.now();
+      if (!g.s) {
+        g.s = g.last; g.force = CAP.hold;
+        capTalk({ cid: CAP.cid, uid: g.uid, s: capSrv(g.s), f: g.force ? 1 : 0 });
+      }
+      capMineDraw();
+    }
+  };
+  r.onerror = function (e) {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
+      CAP.live = false; CAP.holding = false;
+      capBad(e.error === 'audio-capture' ? '마이크를 찾을 수 없어요 | Không tìm thấy micro' : '주소창 왼쪽 아이콘에서 마이크를 허용해 주세요 | Hãy cho phép dùng micro ở thanh địa chỉ');
+    } else if (e.error === 'network') CAP.again = Date.now() + 2000;
+  };
+  r.onend = function () {
+    if (CAP.r === r) CAP.r = null;
+    capFlush(); // 듣기가 끊겨도 들은 말은 버리지 않음 | Bị ngắt vẫn gửi phần đã nghe
+    CAP.again = Math.max(CAP.again, Date.now() + 200); capUi();
+  };
+  try { r.start(); } catch (e) { CAP.r = null; CAP.again = Date.now() + 1000; }
+}
+function capBad(msg) { toast(msg, 8000); capUi(); cE.capMine.insertBefore(el('div', 'm bad', '⚠ ' + msg), cE.capMine.firstChild); }
+function capFlush() {
+  var g = CAP.seg, text = capText();
+  CAP.seg = capNew(); CAP.from = g.n || CAP.from;
+  if (!text) return;
+  var x = { text: text, s: g.s, e: g.last, uid: g.uid, force: g.force, st: 'wait' };
+  CAP.mine.push(x); if (CAP.mine.length > 30) CAP.mine.shift();
+  capPost(x, x.force);
+}
+function capPost(x, force) {
+  x.st = 'wait'; capMineDraw();
+  api('roomPost', [room.code, room.name, room.lang, x.text, { cid: CAP.cid, uid: x.uid, s: capSrv(x.s), e: capSrv(x.e), f: force ? 1 : 0 }]).then(function (m) {
+    if (m && m.dropped) x.st = 'drop';
+    else if (m) { x.st = 'ok'; x.out = room.lang === 'ko' ? m.vi : (m.tko || m.ko); if (m.ask) x.out += ' ⚠ ' + m.ask; roomShow(m, true); }
+    capMineDraw();
+  }).catch(function (e) { x.st = 'err'; x.msg = String(e && e.message || e).slice(0, 80); capMineDraw(); });
+}
+function capTick() {
+  if (!CAP.on) return;
+  var now = Date.now(), g = CAP.seg;
+  if (g.s && capText() && (now - g.last > CAP_SILENCE || now - g.s > CAP_MAX) && !(CAP.hold && CAP.holding)) {
+    if (!g.mid) capFlush();
+    else if (CAP.r && !g.stop) { g.stop = true; try { CAP.r.stop(); } catch (e) {} }
+  }
+  if (!CAP.r && capWant() && now > CAP.again) capRun();
+  if (CAP.syncN < 6 && now > CAP.syncAt) { CAP.syncN++; CAP.syncAt = now + 1500; capTalk(); }
+  if (now - CAP.polled > 1000) { CAP.polled = now; roomPoll(); }
+}
+
+/* 작은 창 | Cửa sổ nhỏ */
+function capPop() {
+  if (CAP.pip) { CAP.pip.focus(); return; }
+  if (!window.documentPictureInPicture) { toast('작은 창은 컴퓨터의 최신 크롬에서만 됩니다 | Cửa sổ nhỏ chỉ có trên Chrome mới ở máy tính', 6000); return; }
+  documentPictureInPicture.requestWindow({ width: 560, height: 340 }).then(function (w) {
+    CAP.pip = w;
+    document.querySelectorAll('style').forEach(function (s) { w.document.head.appendChild(w.document.importNode(s, true)); });
+    w.document.title = '회의 자막 | Phụ đề'; w.document.body.className = 'pip';
+    w.document.body.appendChild(cE.capBox); cE.cap.classList.add('away');
+    capKeys(w); cE.capList.scrollTop = 1e9;
+    w.addEventListener('pagehide', function () {
+      CAP.pip = null; capHold(false);
+      cE.cap.insertBefore(cE.capBox, cE.capAway); cE.cap.classList.remove('away'); cE.capList.scrollTop = 1e9;
+    });
+  }).catch(function (e) { toast('작은 창을 열지 못했습니다 | Không mở được cửa sổ nhỏ (' + (e && e.message || e) + ')', 5000); });
+}
+function capKeys(w) {
+  var isSpace = function (e) { return CAP.on && CAP.hold && e.code === 'Space' && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName || ''); };
+  w.addEventListener('keydown', function (e) { if (isSpace(e)) { e.preventDefault(); if (!e.repeat) capHold(true); } }, true);
+  w.addEventListener('keyup', function (e) { if (isSpace(e)) { e.preventDefault(); capHold(false); } }, true);
+  w.addEventListener('blur', function () { capHold(false); });
+}
+function capSize(d) {
+  CAP.z = Math.min(2, Math.max(0.7, Math.round((CAP.z + d) * 10) / 10));
+  localStorage.setItem('cfdCapSize', CAP.z); capUi(); cE.capList.scrollTop = 1e9;
+}
+$('rcap').onclick = capOpen;
+cE.capX.onclick = capClose;
+cE.capPop.onclick = capPop;
+cE.capSet.onclick = function () { capMicOff(); openRoomSet(); };
+cE.capLink.onclick = function () { copy(location.origin + location.pathname + '#k=' + key() + '&r=' + room.code + '&c=1'); };
+cE.capSmall.onclick = function () { capSize(-0.1); };
+cE.capBig.onclick = function () { capSize(0.1); };
+cE.capMode.onclick = function () {
+  capMicOff(); CAP.hold = !CAP.hold; localStorage.setItem('cfdCapMode', CAP.hold ? 'hold' : 'auto'); capUi();
+};
+cE.capMic.onclick = function () { if (!CAP.hold) { if (CAP.live) capMicOff(); else capMicOn(); } };
+cE.capMic.onpointerdown = function (e) { if (CAP.hold) { try { cE.capMic.setPointerCapture(e.pointerId); } catch (x) {} capHold(true); } };
+cE.capMic.onpointerup = cE.capMic.onpointercancel = function () { capHold(false); };
+capKeys(window);
+if (window.ResizeObserver) new ResizeObserver(function () { cE.capList.scrollTop = 1e9; }).observe(cE.capList);
+
 /* ----- 메시지(잘로) | Tin nhắn (Zalo) ----- */
 var mrec = null;
 function showMsg() { showPane('msg'); }
@@ -935,7 +1218,7 @@ function loadInfo() {
 }
 if (!key()) askKey(); else loadInfo();
 // 앱을 열면 원터치 통역 화면부터 (회의방 링크로 열면 회의방) | Mở app là vào màn hình phiên dịch
-if (window.openRoomFirst) showRoom(); else showQuick();
+if (window.openCapFirst) { showPane('room'); capOpen(); } else if (window.openRoomFirst) showRoom(); else showQuick();
 </script>
 </body>
 </html>
